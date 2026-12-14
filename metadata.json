@@ -1,0 +1,8 @@
+{
+  "name": "Room 308 Mess Manager",
+  "description": "Clean blue-and-white mess management dashboard for Room 308 with role-based admin and member portals, cycle share calculations, attendance, menu, bills, and layered graphic studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

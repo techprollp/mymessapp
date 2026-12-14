@@ -1,0 +1,554 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'craftsnap2026@gmail.com';
+    }
+
+    function hasAdminDoc() {
+      return isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function adminDoc() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrapAdmin() || (hasAdminDoc() && adminDoc().isActive == true && adminDoc().role == 'admin');
+    }
+
+    function isStaffAdmin() {
+      return isBootstrapAdmin() || (hasAdminDoc() && adminDoc().isActive == true && adminDoc().role in ['admin', 'manager', 'staff']);
+    }
+
+    function isAnyRoleRead() {
+      return isBootstrapAdmin() || (hasAdminDoc() && adminDoc().isActive == true && adminDoc().role in ['admin', 'manager', 'staff', 'viewer']);
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidCycleKey(k) {
+      return k is string && k.size() == 7 && k.matches('^\\d{4}-\\d{2}$');
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'role', 'panels', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'fullName', 'role', 'panels', 'isActive', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100
+        && data.role in ['admin', 'manager', 'staff', 'viewer']
+        && data.panels is list && data.panels.size() <= 15 && (data.panels.size() == 0 || data.panels[0] is string)
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'role', 'linkedMemberId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'linkedMemberId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.role in ['admin', 'manager', 'staff', 'viewer', 'member']
+        && data.linkedMemberId is string && data.linkedMemberId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'phone', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() <= 200
+        && data.phone is string && data.phone.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll(['name', 'roomBed', 'joinDate', 'isActive', 'notes', 'linkedUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'roomBed', 'joinDate', 'isActive', 'notes', 'linkedUid', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.roomBed is string && data.roomBed.size() <= 40
+        && isValidDateStr(data.joinDate)
+        && data.isActive is bool
+        && data.notes is string && data.notes.size() <= 500
+        && data.linkedUid is string && data.linkedUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemberContact(data) {
+      return data.keys().hasAll(['phone', 'email', 'pinCode', 'linkedUid', 'updatedAt'])
+        && data.keys().hasOnly(['phone', 'email', 'pinCode', 'linkedUid', 'updatedAt'])
+        && data.phone is string && data.phone.size() <= 40
+        && data.email is string && data.email.size() <= 200
+        && data.pinCode is string && data.pinCode.size() <= 12
+        && data.linkedUid is string && data.linkedUid.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['memberId', 'linkedUid', 'attendDate', 'lunch', 'dinner', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['memberId', 'linkedUid', 'attendDate', 'lunch', 'dinner', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.memberId)
+        && data.linkedUid is string && data.linkedUid.size() <= 128
+        && isValidDateStr(data.attendDate)
+        && data.lunch is bool
+        && data.dinner is bool
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll(['dayOfWeek', 'mealType', 'menuName', 'description', 'estimatedCost', 'visibility', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['dayOfWeek', 'mealType', 'menuName', 'description', 'estimatedCost', 'visibility', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.dayOfWeek is int && data.dayOfWeek >= 0 && data.dayOfWeek <= 6
+        && data.mealType in ['lunch', 'dinner']
+        && data.menuName is string && data.menuName.size() >= 1 && data.menuName.size() <= 120
+        && data.description is string && data.description.size() <= 400
+        && (data.estimatedCost is int || data.estimatedCost is float) && data.estimatedCost >= 0
+        && data.visibility == 'room'
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBill(data) {
+      return data.keys().hasAll(['title', 'category', 'amount', 'billType', 'creditStatus', 'creditPaidAmount', 'creditPaidDate', 'isLocked', 'billDate', 'cycleKey', 'paidBy', 'notes', 'targetScope', 'targetMembers', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'category', 'amount', 'billType', 'creditStatus', 'creditPaidAmount', 'creditPaidDate', 'isLocked', 'billDate', 'cycleKey', 'paidBy', 'notes', 'targetScope', 'targetMembers', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && (data.amount is int || data.amount is float) && data.amount >= 0
+        && data.billType in ['debit', 'credit']
+        && data.creditStatus in ['unpaid', 'partial', 'paid']
+        && (data.creditPaidAmount is int || data.creditPaidAmount is float) && data.creditPaidAmount >= 0
+        && data.creditPaidDate is string && data.creditPaidDate.size() <= 10
+        && data.isLocked is bool
+        && isValidDateStr(data.billDate)
+        && isValidCycleKey(data.cycleKey)
+        && data.paidBy is string && data.paidBy.size() <= 100
+        && data.notes is string && data.notes.size() <= 500
+        && data.targetScope in ['all', 'specific']
+        && data.targetMembers is list && data.targetMembers.size() <= 50 && (data.targetMembers.size() == 0 || data.targetMembers[0] is string)
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['memberId', 'linkedUid', 'cycleKey', 'openingDue', 'mealShare', 'sharedExpenses', 'amountDue', 'amountPaid', 'advanceApplied', 'status', 'paymentDate', 'paymentMethod', 'transactionRef', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['memberId', 'linkedUid', 'cycleKey', 'openingDue', 'mealShare', 'sharedExpenses', 'amountDue', 'amountPaid', 'advanceApplied', 'status', 'paymentDate', 'paymentMethod', 'transactionRef', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.memberId)
+        && data.linkedUid is string && data.linkedUid.size() <= 128
+        && isValidCycleKey(data.cycleKey)
+        && (data.openingDue is int || data.openingDue is float)
+        && (data.mealShare is int || data.mealShare is float)
+        && (data.sharedExpenses is int || data.sharedExpenses is float)
+        && (data.amountDue is int || data.amountDue is float)
+        && (data.amountPaid is int || data.amountPaid is float) && data.amountPaid >= 0
+        && (data.advanceApplied is int || data.advanceApplied is float) && data.advanceApplied >= 0
+        && data.status in ['unpaid', 'partial', 'paid']
+        && data.paymentDate is string && data.paymentDate.size() <= 10
+        && data.paymentMethod is string && data.paymentMethod.size() <= 40
+        && data.transactionRef is string && data.transactionRef.size() <= 80
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdvance(data) {
+      return data.keys().hasAll(['memberId', 'linkedUid', 'amount', 'advanceDate', 'category', 'notes', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['memberId', 'linkedUid', 'amount', 'advanceDate', 'category', 'notes', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.memberId)
+        && data.linkedUid is string && data.linkedUid.size() <= 128
+        && (data.amount is int || data.amount is float) && data.amount >= 0
+        && isValidDateStr(data.advanceDate)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryItem(data) {
+      return data.keys().hasAll(['name', 'category', 'quantity', 'unit', 'minThreshold', 'status', 'notes', 'visibility', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'category', 'quantity', 'unit', 'minThreshold', 'status', 'notes', 'visibility', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && (data.quantity is int || data.quantity is float) && data.quantity >= 0
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && (data.minThreshold is int || data.minThreshold is float) && data.minThreshold >= 0
+        && data.status in ['ok', 'low', 'out']
+        && data.notes is string && data.notes.size() <= 300
+        && data.visibility == 'room'
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotice(data) {
+      return data.keys().hasAll(['title', 'body', 'priority', 'pinned', 'visibility', 'svgGraphic', 'authorUid', 'authorName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'body', 'priority', 'pinned', 'visibility', 'svgGraphic', 'authorUid', 'authorName', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 2000
+        && data.priority in ['normal', 'important', 'urgent']
+        && data.pinned is bool
+        && data.visibility == 'room'
+        && data.svgGraphic is string && data.svgGraphic.size() <= 60000
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessCycle(data) {
+      return data.keys().hasAll(['cycleKey', 'label', 'startDate', 'endDate', 'status', 'totalExpense', 'totalMeals', 'mealRate', 'visibility', 'closedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['cycleKey', 'label', 'startDate', 'endDate', 'status', 'totalExpense', 'totalMeals', 'mealRate', 'visibility', 'closedBy', 'createdAt', 'updatedAt'])
+        && isValidCycleKey(data.cycleKey)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 60
+        && isValidDateStr(data.startDate)
+        && isValidDateStr(data.endDate)
+        && data.status in ['open', 'closed']
+        && (data.totalExpense is int || data.totalExpense is float) && data.totalExpense >= 0
+        && data.totalMeals is int && data.totalMeals >= 0
+        && (data.mealRate is int || data.mealRate is float) && data.mealRate >= 0
+        && data.visibility == 'room'
+        && data.closedBy is string && data.closedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGlobalSettings(data) {
+      return data.keys().hasAll(['roomName', 'appName', 'currency', 'defaultMealCost', 'cycleStartDay', 'cycleMode', 'autoCloseCycle', 'whatsappPrefix', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['roomName', 'appName', 'currency', 'defaultMealCost', 'cycleStartDay', 'cycleMode', 'autoCloseCycle', 'whatsappPrefix', 'updatedBy', 'updatedAt'])
+        && data.roomName is string && data.roomName.size() >= 1 && data.roomName.size() <= 60
+        && data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 80
+        && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10
+        && (data.defaultMealCost is int || data.defaultMealCost is float) && data.defaultMealCost >= 0
+        && data.cycleStartDay is int && data.cycleStartDay >= 1 && data.cycleStartDay <= 28
+        && data.cycleMode in ['auto', 'manual']
+        && data.autoCloseCycle is bool
+        && data.whatsappPrefix is string && data.whatsappPrefix.size() <= 10
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['action', 'details', 'actorUid', 'actorEmail', 'createdAt'])
+        && data.keys().hasOnly(['action', 'details', 'actorUid', 'actorEmail', 'createdAt'])
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.details is string && data.details.size() <= 500
+        && isValidId(data.actorUid)
+        && data.actorEmail is string && data.actorEmail.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(uid)
+        && isSuperAdmin()
+        && isValidAdminUser(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isSuperAdmin()
+        && isValidAdminUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'fullName', 'role', 'panels', 'isActive', 'updatedAt']);
+      allow delete: if isValidId(uid) && isSuperAdmin();
+    }
+
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isStaffAdmin());
+      allow list: if isStaffAdmin();
+      allow create: if isValidId(uid)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ((isOwner(uid) && incoming().role == 'member' && incoming().linkedMemberId == '') || isSuperAdmin());
+      allow update: if isValidId(uid)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isSuperAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'role', 'linkedMemberId', 'updatedAt'])) ||
+          (isOwner(uid) && incoming().role == existing().role && incoming().linkedMemberId == existing().linkedMemberId && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']))
+        );
+      allow delete: if isValidId(uid) && isSuperAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(uid) && isValidId(docId) && (isOwner(uid) || isSuperAdmin());
+        allow list: if isValidId(uid) && (isOwner(uid) || isSuperAdmin());
+        allow create, update: if isValidId(uid)
+          && isValidId(docId)
+          && docId == 'info'
+          && isVerifiedUser()
+          && (isOwner(uid) || isSuperAdmin())
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == uid
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(uid) && isValidId(docId) && isSuperAdmin();
+      }
+    }
+
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && (isAnyRoleRead() || (isSignedIn() && existing().linkedUid == request.auth.uid));
+      allow list: if isAnyRoleRead() || (isSignedIn() && resource.data.linkedUid == request.auth.uid);
+      allow create: if isValidId(memberId)
+        && isStaffAdmin()
+        && isValidMember(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(memberId)
+        && isStaffAdmin()
+        && isValidMember(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'roomBed', 'joinDate', 'isActive', 'notes', 'linkedUid', 'updatedAt']);
+      allow delete: if isValidId(memberId) && isSuperAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(memberId) && isValidId(docId)
+          && (isStaffAdmin() || (isSignedIn() && get(/databases/$(database)/documents/members/$(memberId)).data.linkedUid == request.auth.uid));
+        allow list: if isValidId(memberId)
+          && (isStaffAdmin() || (isSignedIn() && get(/databases/$(database)/documents/members/$(memberId)).data.linkedUid == request.auth.uid));
+        allow create, update: if isValidId(memberId)
+          && isValidId(docId)
+          && docId == 'contact'
+          && isStaffAdmin()
+          && isValidMemberContact(incoming())
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(memberId) && isValidId(docId) && isSuperAdmin();
+      }
+    }
+
+    match /attendance/{attendId} {
+      allow get: if isValidId(attendId) && (isAnyRoleRead() || (isSignedIn() && existing().linkedUid == request.auth.uid));
+      allow list: if isAnyRoleRead() || (isSignedIn() && resource.data.linkedUid == request.auth.uid);
+      allow create: if isValidId(attendId)
+        && isVerifiedUser()
+        && isValidAttendance(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && (isStaffAdmin() || (incoming().linkedUid == request.auth.uid && exists(/databases/$(database)/documents/members/$(incoming().memberId)) && get(/databases/$(database)/documents/members/$(incoming().memberId)).data.linkedUid == request.auth.uid));
+      allow update: if isValidId(attendId)
+        && isVerifiedUser()
+        && isValidAttendance(incoming())
+        && incoming().memberId == existing().memberId
+        && incoming().attendDate == existing().attendDate
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && (
+          (isStaffAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['lunch', 'dinner', 'linkedUid', 'updatedBy', 'updatedAt'])) ||
+          (existing().linkedUid == request.auth.uid && incoming().linkedUid == existing().linkedUid && incoming().diff(existing()).affectedKeys().hasOnly(['lunch', 'dinner', 'updatedBy', 'updatedAt']))
+        );
+      allow delete: if isValidId(attendId) && isSuperAdmin();
+    }
+
+    match /menu_items/{menuId} {
+      allow get: if isValidId(menuId) && isSignedIn() && (isAnyRoleRead() || existing().visibility == 'room');
+      allow list: if isAnyRoleRead() || (isSignedIn() && resource.data.visibility == 'room');
+      allow create: if isValidId(menuId)
+        && isStaffAdmin()
+        && isValidMenuItem(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(menuId)
+        && isStaffAdmin()
+        && isValidMenuItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['dayOfWeek', 'mealType', 'menuName', 'description', 'estimatedCost', 'visibility', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(menuId) && isStaffAdmin();
+    }
+
+    match /bills/{billId} {
+      allow get: if isValidId(billId) && isAnyRoleRead();
+      allow list: if isAnyRoleRead();
+      allow create: if isValidId(billId)
+        && isStaffAdmin()
+        && isValidBill(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(billId)
+        && isStaffAdmin()
+        && isValidBill(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (!existing().isLocked || isSuperAdmin())
+        && (
+          isSuperAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'amount', 'billType', 'creditStatus', 'creditPaidAmount', 'creditPaidDate', 'billDate', 'cycleKey', 'paidBy', 'notes', 'targetScope', 'targetMembers', 'updatedAt'])
+        );
+      allow delete: if isValidId(billId) && isStaffAdmin() && (!existing().isLocked || isSuperAdmin());
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && (isAnyRoleRead() || (isSignedIn() && existing().linkedUid == request.auth.uid));
+      allow list: if isAnyRoleRead() || (isSignedIn() && resource.data.linkedUid == request.auth.uid);
+      allow create: if isValidId(paymentId)
+        && isStaffAdmin()
+        && isValidPayment(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(paymentId)
+        && isStaffAdmin()
+        && isValidPayment(incoming())
+        && incoming().memberId == existing().memberId
+        && incoming().cycleKey == existing().cycleKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['linkedUid', 'openingDue', 'mealShare', 'sharedExpenses', 'amountDue', 'amountPaid', 'advanceApplied', 'status', 'paymentDate', 'paymentMethod', 'transactionRef', 'notes', 'updatedAt']);
+      allow delete: if isValidId(paymentId) && isSuperAdmin();
+    }
+
+    match /advances/{advanceId} {
+      allow get: if isValidId(advanceId) && (isAnyRoleRead() || (isSignedIn() && existing().linkedUid == request.auth.uid));
+      allow list: if isAnyRoleRead() || (isSignedIn() && resource.data.linkedUid == request.auth.uid);
+      allow create: if isValidId(advanceId)
+        && isStaffAdmin()
+        && isValidAdvance(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(advanceId)
+        && isStaffAdmin()
+        && isValidAdvance(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['memberId', 'linkedUid', 'amount', 'advanceDate', 'category', 'notes', 'updatedAt']);
+      allow delete: if isValidId(advanceId) && isSuperAdmin();
+    }
+
+    match /inventory/{itemId} {
+      allow get: if isValidId(itemId) && isSignedIn() && (isAnyRoleRead() || existing().visibility == 'room');
+      allow list: if isAnyRoleRead() || (isSignedIn() && resource.data.visibility == 'room');
+      allow create: if isValidId(itemId)
+        && isStaffAdmin()
+        && isValidInventoryItem(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId)
+        && isStaffAdmin()
+        && isValidInventoryItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'quantity', 'unit', 'minThreshold', 'status', 'notes', 'visibility', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(itemId) && isStaffAdmin();
+    }
+
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId) && isSignedIn() && (isAnyRoleRead() || existing().visibility == 'room');
+      allow list: if isAnyRoleRead() || (isSignedIn() && resource.data.visibility == 'room');
+      allow create: if isValidId(noticeId)
+        && isStaffAdmin()
+        && isValidNotice(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(noticeId)
+        && isStaffAdmin()
+        && isValidNotice(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'priority', 'pinned', 'visibility', 'svgGraphic', 'authorName', 'updatedAt']);
+      allow delete: if isValidId(noticeId) && isStaffAdmin();
+    }
+
+    match /cycles/{cycleKey} {
+      allow get: if isValidId(cycleKey) && isSignedIn() && (isAnyRoleRead() || existing().visibility == 'room');
+      allow list: if isAnyRoleRead() || (isSignedIn() && resource.data.visibility == 'room');
+      allow create: if isValidId(cycleKey)
+        && isStaffAdmin()
+        && isValidMessCycle(incoming())
+        && incoming().cycleKey == cycleKey
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(cycleKey)
+        && isStaffAdmin()
+        && isValidMessCycle(incoming())
+        && incoming().cycleKey == existing().cycleKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().status != 'closed' || isSuperAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'startDate', 'endDate', 'status', 'totalExpense', 'totalMeals', 'mealRate', 'visibility', 'closedBy', 'updatedAt']);
+      allow delete: if isValidId(cycleKey) && isSuperAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'global' && isSignedIn();
+      allow list: if isSuperAdmin();
+      allow create, update: if isValidId(settingId)
+        && settingId == 'global'
+        && isSuperAdmin()
+        && isValidGlobalSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /activity_logs/{logId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isValidId(logId)
+        && isStaffAdmin()
+        && isValidActivityLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

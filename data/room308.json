@@ -1,0 +1,91 @@
+{
+  "users": [
+    {
+      "id": "usr_admin_root",
+      "username": "admin",
+      "passwordHash": "5cabccae659b6552aee55339b0c9e5a5:53b49dcb471394f69c199755dd842fe899abb14927fcc0ee0d063a599a9a43b619dda1f80e07c02b55614c76a1cd2a6931c38db23b5ddf1e2ce5939fc7b886c0",
+      "fullName": "Room 308 Administrator",
+      "email": "admin@room308.local",
+      "role": "admin",
+      "panels": [
+        "dashboard",
+        "members",
+        "attendance",
+        "menu",
+        "bills",
+        "payments",
+        "advances",
+        "inventory",
+        "notices",
+        "reports",
+        "studio",
+        "settings"
+      ],
+      "linkedMemberId": "",
+      "isActive": true,
+      "createdAt": "2026-12-11T19:30:39.899Z",
+      "updatedAt": "2026-12-11T19:30:39.899Z"
+    }
+  ],
+  "members": [],
+  "attendance": [],
+  "menu_items": [],
+  "bills": [],
+  "payments": [],
+  "advances": [],
+  "inventory": [],
+  "notices": [],
+  "cycles": [],
+  "settings": {
+    "roomName": "Room 308",
+    "appName": "Room 308 Mess Manager",
+    "currency": "AED",
+    "defaultMealCost": 15,
+    "cycleStartDay": 10,
+    "cycleMode": "auto",
+    "autoCloseCycle": true,
+    "whatsappPrefix": "971"
+  },
+  "activity_logs": [
+    {
+      "id": "log_1797017445938_h984",
+      "action": "Delete User",
+      "details": "usr_1797017445803_jyfv",
+      "actorUid": "usr_admin_root",
+      "actorEmail": "admin",
+      "createdAt": "2026-12-11T19:30:45.938Z"
+    },
+    {
+      "id": "log_1797017445935_g14k",
+      "action": "Sign In",
+      "details": "Signed in via password (verifyuser)",
+      "actorUid": "usr_1797017445803_jyfv",
+      "actorEmail": "verifyuser@room308.local",
+      "createdAt": "2026-12-11T19:30:45.935Z"
+    },
+    {
+      "id": "log_1797017445874_q7ks",
+      "action": "Create User",
+      "details": "verifyuser (member)",
+      "actorUid": "usr_admin_root",
+      "actorEmail": "admin",
+      "createdAt": "2026-12-11T19:30:45.874Z"
+    },
+    {
+      "id": "log_1797017445797_2l95",
+      "action": "Export SQL Backup",
+      "details": "room308-backup-2026-12-11.sql",
+      "actorUid": "usr_admin_root",
+      "actorEmail": "admin",
+      "createdAt": "2026-12-11T19:30:45.797Z"
+    },
+    {
+      "id": "log_1797017445786_q50j",
+      "action": "Sign In",
+      "details": "Signed in via password (admin)",
+      "actorUid": "usr_admin_root",
+      "actorEmail": "admin@room308.local",
+      "createdAt": "2026-12-11T19:30:45.786Z"
+    }
+  ]
+}

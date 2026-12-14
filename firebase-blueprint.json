@@ -1,0 +1,325 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Administrator, manager, staff, or viewer role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "fullName": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["admin", "manager", "staff", "viewer"] },
+        "panels": { "type": "array" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "role", "panels", "isActive", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public/display profile for an authenticated Room 308 user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["admin", "manager", "staff", "viewer", "member"] },
+        "linkedMemberId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "photoURL", "role", "linkedMemberId", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "phone", "updatedAt"]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Room 308 mess member record (non-PII fields).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "roomBed": { "type": "string", "maxLength": 40 },
+        "joinDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "isActive": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "linkedUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "roomBed", "joinDate", "isActive", "notes", "linkedUid", "createdAt", "updatedAt"]
+    },
+    "MemberContact": {
+      "title": "MemberContact",
+      "description": "Isolated PII contact and PIN details for a mess member.",
+      "type": "object",
+      "properties": {
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 200 },
+        "pinCode": { "type": "string", "maxLength": 12 },
+        "linkedUid": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["phone", "email", "pinCode", "linkedUid", "updatedAt"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Daily lunch and dinner attendance record per member.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "linkedUid": { "type": "string", "maxLength": 128 },
+        "attendDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "lunch": { "type": "boolean" },
+        "dinner": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "linkedUid", "attendDate", "lunch", "dinner", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Weekly lunch or dinner meal plan entry.",
+      "type": "object",
+      "properties": {
+        "dayOfWeek": { "type": "integer" },
+        "mealType": { "type": "string", "enum": ["lunch", "dinner"] },
+        "menuName": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 400 },
+        "estimatedCost": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["room"] },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dayOfWeek", "mealType", "menuName", "description", "estimatedCost", "visibility", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "Bill": {
+      "title": "Bill",
+      "description": "Debit expense or credit bill record with optional member targeting and locking.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 60 },
+        "amount": { "type": "number" },
+        "billType": { "type": "string", "enum": ["debit", "credit"] },
+        "creditStatus": { "type": "string", "enum": ["unpaid", "partial", "paid"] },
+        "creditPaidAmount": { "type": "number" },
+        "creditPaidDate": { "type": "string", "maxLength": 10 },
+        "isLocked": { "type": "boolean" },
+        "billDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "cycleKey": { "type": "string", "maxLength": 7, "pattern": "^\\d{4}-\\d{2}$" },
+        "paidBy": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "targetScope": { "type": "string", "enum": ["all", "specific"] },
+        "targetMembers": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "amount", "billType", "creditStatus", "creditPaidAmount", "creditPaidDate", "isLocked", "billDate", "cycleKey", "paidBy", "notes", "targetScope", "targetMembers", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Cycle payment ledger record per member and cycle.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "linkedUid": { "type": "string", "maxLength": 128 },
+        "cycleKey": { "type": "string", "maxLength": 7, "pattern": "^\\d{4}-\\d{2}$" },
+        "openingDue": { "type": "number" },
+        "mealShare": { "type": "number" },
+        "sharedExpenses": { "type": "number" },
+        "amountDue": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "advanceApplied": { "type": "number" },
+        "status": { "type": "string", "enum": ["unpaid", "partial", "paid"] },
+        "paymentDate": { "type": "string", "maxLength": 10 },
+        "paymentMethod": { "type": "string", "maxLength": 40 },
+        "transactionRef": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "linkedUid", "cycleKey", "openingDue", "mealShare", "sharedExpenses", "amountDue", "amountPaid", "advanceApplied", "status", "paymentDate", "paymentMethod", "transactionRef", "notes", "createdAt", "updatedAt"]
+    },
+    "Advance": {
+      "title": "Advance",
+      "description": "Member advance payment transaction.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "linkedUid": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "advanceDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "category": { "type": "string", "maxLength": 60 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "linkedUid", "amount", "advanceDate", "category", "notes", "createdBy", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Mess pantry and supply inventory record.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "maxLength": 60 },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 30 },
+        "minThreshold": { "type": "number" },
+        "status": { "type": "string", "enum": ["ok", "low", "out"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "visibility": { "type": "string", "enum": ["room"] },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "quantity", "unit", "minThreshold", "status", "notes", "visibility", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "Notice": {
+      "title": "Notice",
+      "description": "Room announcement or notice with optional layered SVG graphic.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 2000 },
+        "priority": { "type": "string", "enum": ["normal", "important", "urgent"] },
+        "pinned": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["room"] },
+        "svgGraphic": { "type": "string", "maxLength": 60000 },
+        "authorUid": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "priority", "pinned", "visibility", "svgGraphic", "authorUid", "authorName", "createdAt", "updatedAt"]
+    },
+    "MessCycle": {
+      "title": "MessCycle",
+      "description": "Mess billing cycle status and aggregate summary.",
+      "type": "object",
+      "properties": {
+        "cycleKey": { "type": "string", "maxLength": 7, "pattern": "^\\d{4}-\\d{2}$" },
+        "label": { "type": "string", "maxLength": 60 },
+        "startDate": { "type": "string", "maxLength": 10 },
+        "endDate": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "totalExpense": { "type": "number" },
+        "totalMeals": { "type": "integer" },
+        "mealRate": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["room"] },
+        "closedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["cycleKey", "label", "startDate", "endDate", "status", "totalExpense", "totalMeals", "mealRate", "visibility", "closedBy", "createdAt", "updatedAt"]
+    },
+    "GlobalSettings": {
+      "title": "GlobalSettings",
+      "description": "Application-wide configuration settings.",
+      "type": "object",
+      "properties": {
+        "roomName": { "type": "string", "maxLength": 60 },
+        "appName": { "type": "string", "maxLength": 80 },
+        "currency": { "type": "string", "maxLength": 10 },
+        "defaultMealCost": { "type": "number" },
+        "cycleStartDay": { "type": "integer" },
+        "cycleMode": { "type": "string", "enum": ["auto", "manual"] },
+        "autoCloseCycle": { "type": "boolean" },
+        "whatsappPrefix": { "type": "string", "maxLength": 10 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomName", "appName", "currency", "defaultMealCost", "cycleStartDay", "cycleMode", "autoCloseCycle", "whatsappPrefix", "updatedBy", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Administrative audit trail event.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "maxLength": 80 },
+        "details": { "type": "string", "maxLength": 500 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "details", "actorUid", "actorEmail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin and staff role records."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Signed-in user profile and role."
+    },
+    "/users/{uid}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII for a signed-in user."
+    },
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Mess member directory (non-PII)."
+    },
+    "/members/{memberId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/MemberContact" },
+      "description": "Isolated PII contact and PIN data for a mess member."
+    },
+    "/attendance/{attendId}": {
+      "schema": { "$ref": "#/entities/Attendance" },
+      "description": "Daily lunch and dinner attendance records."
+    },
+    "/menu_items/{menuId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Weekly lunch and dinner menu planner."
+    },
+    "/bills/{billId}": {
+      "schema": { "$ref": "#/entities/Bill" },
+      "description": "Debit and credit bills."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Member cycle payment ledgers."
+    },
+    "/advances/{advanceId}": {
+      "schema": { "$ref": "#/entities/Advance" },
+      "description": "Member advance balance deposits."
+    },
+    "/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Mess inventory items."
+    },
+    "/notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/Notice" },
+      "description": "Room 308 notices and visual announcements."
+    },
+    "/cycles/{cycleKey}": {
+      "schema": { "$ref": "#/entities/MessCycle" },
+      "description": "Cycle metadata and summary metrics."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/GlobalSettings" },
+      "description": "Global application settings."
+    },
+    "/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Administrative action audit logs."
+    }
+  }
+}
