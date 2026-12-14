@@ -17,11 +17,19 @@ import type {
   UserRole,
 } from '../types/mess';
 
+import { standaloneRequest } from './standaloneFallback';
+
 // Keep auth token strictly in JS memory (never localStorage/sessionStorage).
 let memoryAuthToken: string | null = null;
+let standaloneMode = false;
 
 export function setAuthToken(token: string | null): void {
   memoryAuthToken = token;
+  if (!token) {
+    standaloneMode = false;
+  } else if (token.startsWith('standalone_')) {
+    standaloneMode = true;
+  }
 }
 
 export function getAuthToken(): string | null {
@@ -46,6 +54,10 @@ export interface MessStateResponse {
 }
 
 async function apiRequest<T>(url: string, init: RequestInit = {}): Promise<T> {
+  if (standaloneMode || memoryAuthToken?.startsWith('standalone_')) {
+    return standaloneRequest<T>(url, init, memoryAuthToken);
+  }
+
   const headers = new Headers(init.headers);
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
@@ -57,11 +69,13 @@ async function apiRequest<T>(url: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(url, { ...init, headers });
   const contentType = res.headers.get('content-type') || '';
 
+  if ((res.status === 404 || res.status === 405) && !contentType.includes('application/json')) {
+    standaloneMode = true;
+    return standaloneRequest<T>(url, init, memoryAuthToken);
+  }
+
   if (!res.ok) {
-    let message =
-      res.status === 404 && !contentType.includes('application/json')
-        ? 'Server API route not reachable (404). Please reload or restart the app server.'
-        : `Request failed (${res.status})`;
+    let message = `Request failed (${res.status})`;
     if (contentType.includes('application/json')) {
       try {
         const errData = (await res.json()) as { error?: string };

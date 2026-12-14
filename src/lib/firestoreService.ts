@@ -14,7 +14,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
-import { DEFAULT_SETTINGS, getMessCycle, resolveCycleFromKey, toDateStr } from './cycles';
+import { DEFAULT_MESS_RULES, DEFAULT_SETTINGS, getMessCycle, resolveCycleFromKey, toDateStr } from './cycles';
 import { clampNum, clampStr, FIELD_LIMITS, sanitizeId } from './validation';
 import {
   ActivityLog,
@@ -64,6 +64,7 @@ export async function getGlobalSettings(): Promise<GlobalSettings> {
         cycleMode: d.cycleMode === 'manual' ? 'manual' : 'auto',
         autoCloseCycle: Boolean(d.autoCloseCycle ?? DEFAULT_SETTINGS.autoCloseCycle),
         whatsappPrefix: d.whatsappPrefix ?? DEFAULT_SETTINGS.whatsappPrefix,
+        messRules: [...DEFAULT_MESS_RULES],
       };
     }
     return DEFAULT_SETTINGS;
@@ -783,7 +784,14 @@ export async function seedSampleRoom308Data(uid: string, authorName: string) {
 
   // Settings
   batch.set(doc(db, 'settings', 'global'), {
-    ...DEFAULT_SETTINGS,
+    roomName: DEFAULT_SETTINGS.roomName,
+    appName: DEFAULT_SETTINGS.appName,
+    currency: DEFAULT_SETTINGS.currency,
+    defaultMealCost: DEFAULT_SETTINGS.defaultMealCost,
+    cycleStartDay: DEFAULT_SETTINGS.cycleStartDay,
+    cycleMode: DEFAULT_SETTINGS.cycleMode,
+    autoCloseCycle: DEFAULT_SETTINGS.autoCloseCycle,
+    whatsappPrefix: DEFAULT_SETTINGS.whatsappPrefix,
     updatedBy: uid,
     updatedAt: serverTimestamp(),
   });

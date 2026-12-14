@@ -244,3 +244,37 @@ export interface ActivityLog {
   actorEmail: string;
   createdAt?: unknown;
 }
+
+export interface StoredUser {
+  id: string;
+  username: string;
+  passwordHash: string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+  panels: PanelId[];
+  linkedMemberId: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoredMember extends Member {
+  contact?: MemberContact;
+}
+
+export interface Room308Database {
+  users: StoredUser[];
+  members: StoredMember[];
+  attendance: AttendanceRecord[];
+  menu_items: MenuItem[];
+  bills: Bill[];
+  payments: PaymentRecord[];
+  payment_transactions: PaymentTransaction[];
+  advances: AdvanceRecord[];
+  inventory: InventoryItem[];
+  notices: Notice[];
+  cycles: MessCycle[];
+  settings: GlobalSettings;
+  activity_logs: ActivityLog[];
+}
