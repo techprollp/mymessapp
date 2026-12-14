@@ -1,11 +1,11 @@
-import {
+import type {
   AdvanceRecord,
   AttendanceRecord,
   Bill,
   GlobalSettings,
   Member,
   PaymentRecord,
-} from '../types/mess';
+} from '../types/mess.ts';
 
 export const DEFAULT_MESS_RULES: string[] = [
   '1. Payment must be cleared every month without delay.',

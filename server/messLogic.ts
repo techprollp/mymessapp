@@ -4,9 +4,9 @@ import {
   getPreviousCycleKey,
   resolveCycleFromKey,
   toDateStr,
-} from '../src/lib/cycles';
-import type { MessCycle, PaymentRecord } from '../src/types/mess';
-import { appendLog, type Room308Database } from './store';
+} from '../src/lib/cycles.ts';
+import type { MessCycle, PaymentRecord } from '../src/types/mess.ts';
+import { appendLog, type Room308Database } from './store.ts';
 
 export function computeServerCycleSummary(
   db: Room308Database,

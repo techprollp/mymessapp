@@ -1,4 +1,4 @@
-import type { Room308Database, StoredMember } from './store';
+import type { Room308Database, StoredMember } from './store.ts';
 import type {
   AdvanceRecord,
   AttendanceRecord,
@@ -7,7 +7,7 @@ import type {
   MenuItem,
   Notice,
   PaymentRecord,
-} from '../src/types/mess';
+} from '../src/types/mess.ts';
 
 function sqlVal(v: unknown): string {
   if (v === null || v === undefined) return 'NULL';

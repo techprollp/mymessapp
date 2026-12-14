@@ -58,7 +58,10 @@ async function apiRequest<T>(url: string, init: RequestInit = {}): Promise<T> {
   const contentType = res.headers.get('content-type') || '';
 
   if (!res.ok) {
-    let message = `Request failed (${res.status})`;
+    let message =
+      res.status === 404 && !contentType.includes('application/json')
+        ? 'Server API route not reachable (404). Please reload or restart the app server.'
+        : `Request failed (${res.status})`;
     if (contentType.includes('application/json')) {
       try {
         const errData = (await res.json()) as { error?: string };

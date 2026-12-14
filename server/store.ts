@@ -18,8 +18,8 @@ import type {
   PaymentRecord,
   PaymentTransaction,
   UserRole,
-} from '../src/types/mess';
-import { DEFAULT_MESS_RULES } from '../src/lib/cycles';
+} from '../src/types/mess.ts';
+import { DEFAULT_MESS_RULES } from '../src/lib/cycles.ts';
 
 export interface StoredUser {
   id: string;

@@ -1,7 +1,8 @@
 import 'dotenv/config';
 import crypto from 'crypto';
-import express, { NextFunction, Request, Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -13,13 +14,13 @@ import {
   loadDb,
   sanitizePublicUser,
   saveDb,
-  StoredUser,
+  type StoredUser,
   verifyPassword,
-} from './server/store';
-import { computeServerCycleSummary, ensureCyclesUpToDate } from './server/messLogic';
-import { generateSqlDump, importSqlDump } from './server/sqlBackup';
-import { DEFAULT_MESS_RULES, getNextCycleKey, resolveCycleFromKey } from './src/lib/cycles';
-import type { AdvanceRecord, Bill, GlobalSettings, MessCycle, PaymentRecord, PaymentTransaction, UserRole } from './src/types/mess';
+} from './server/store.ts';
+import { computeServerCycleSummary, ensureCyclesUpToDate } from './server/messLogic.ts';
+import { generateSqlDump, importSqlDump } from './server/sqlBackup.ts';
+import { DEFAULT_MESS_RULES, getNextCycleKey, resolveCycleFromKey } from './src/lib/cycles.ts';
+import type { AdvanceRecord, Bill, GlobalSettings, MessCycle, PaymentRecord, PaymentTransaction, UserRole } from './src/types/mess.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1290,21 +1291,34 @@ async function startServer() {
     }
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  app.use('/api', (req, res) => {
+    res.status(404).json({ error: `API route not found: ${req.method} ${req.originalUrl}` });
+  });
+
+  const httpServer = http.createServer(app);
+  const distDir = path.resolve(__dirname, 'dist');
+  const distIndex = path.join(distDir, 'index.html');
+  const useStaticDist =
+    (process.env.NODE_ENV === 'production' || process.env.npm_lifecycle_event === 'start') &&
+    fs.existsSync(distIndex);
+
+  if (!useStaticDist) {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ws: { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+      res.sendFile(distIndex);
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Room 308 Mess Manager server running on http://localhost:${PORT}`);
   });
 }
